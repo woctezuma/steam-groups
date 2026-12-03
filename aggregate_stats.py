@@ -1,35 +1,44 @@
+import csv
 import json
+import logging
 import math
+from typing import Any, Optional
 
 import steamspypi
 
 from steam_groups import get_library_folder, load_member_list
 
+logger = logging.getLogger(__name__)
 
-def load_user_data(steam_id, data_folder, verbose=False):
+
+def load_user_data(steam_id: int, data_folder: str, verbose: bool = False) -> dict[str, Any]:
     data_filename = data_folder + str(steam_id) + '.json'
 
     try:
-        with open(data_filename, encoding="utf8") as in_json_file:
+        with open(data_filename, encoding='utf8') as in_json_file:
             data_as_json = json.load(in_json_file)
 
         if verbose:
-            print(f'Loading data from cache for Steam-ID {steam_id}')
+            logger.info('Loading data from cache for Steam-ID %s', steam_id)
 
     except FileNotFoundError:
         data_as_json = {}
 
         if verbose:
-            print(f'No data could be found for Steam-ID {steam_id}')
+            logger.warning('No data could be found for Steam-ID %s', steam_id)
 
     return data_as_json
 
 
-def batch_load_user_data(include_free_games=True, data_folder=None, verbose=False):
+def batch_load_user_data(
+    include_free_games: bool = True,
+    data_folder: Optional[str] = None,
+    verbose: bool = False,
+) -> dict[int, dict[str, int]]:
     if data_folder is None:
         data_folder = get_library_folder(include_free_games)
 
-    data = {}
+    data: dict[int, dict[str, int]] = {}
 
     for steam_id in load_member_list():
         user_data = load_user_data(steam_id, data_folder, verbose)
@@ -41,9 +50,7 @@ def batch_load_user_data(include_free_games=True, data_folder=None, verbose=Fals
             game_list = user_data['response']['games']
         except KeyError:
             if verbose:
-                print(
-                    f'Steam-ID {steam_id} does not share library information.',
-                )
+                logger.info('Steam-ID %s does not share library information.', steam_id)
             game_list = []
 
         for game in game_list:
@@ -73,7 +80,7 @@ def batch_load_user_data(include_free_games=True, data_folder=None, verbose=Fals
     return data
 
 
-def compute_ranking(data, criterion=None):
+def compute_ranking(data: dict[int, dict[str, int]], criterion: Optional[str] = None) -> list[int]:
     if criterion is None:
         criterion = 'num_players_forever'
 
@@ -82,7 +89,35 @@ def compute_ranking(data, criterion=None):
     return ranking
 
 
-def print_ranking(ranking, data, criterion, max_ranking_length=100):
+def export_to_json(data: dict[int, dict[str, int]], filename: str = 'data/aggregated_stats.json') -> None:
+    serializable = {str(k): v for k, v in data.items()}
+    with open(filename, 'w', encoding='utf8') as f:
+        json.dump(serializable, f, indent=2, ensure_ascii=False)
+    logger.info('Exported aggregated stats to %s', filename)
+
+
+def export_to_csv(data: dict[int, dict[str, int]], filename: str = 'data/aggregated_stats.csv') -> None:
+    if not data:
+        logger.warning('No data to export to CSV.')
+        return
+
+    fieldnames = ['appid', 'num_players_forever', 'playtime_forever', 'num_players_2weeks', 'playtime_2weeks']
+
+    with open(filename, 'w', encoding='utf8', newline='') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        for app_id, stats in sorted(data.items(), key=lambda x: x[1]['num_players_forever'], reverse=True):
+            row = {'appid': app_id, **stats}
+            writer.writerow(row)
+    logger.info('Exported aggregated stats to %s', filename)
+
+
+def print_ranking(
+    ranking: list[int],
+    data: dict[int, dict[str, int]],
+    criterion: str,
+    max_ranking_length: int = 100,
+) -> None:
     steamspy_data = steamspypi.load()
 
     counter = 1
@@ -100,7 +135,7 @@ def print_ranking(ranking, data, criterion, max_ranking_length=100):
             raise AssertionError()
         title = 'The games which were started by the highest number of people during the first two weeks of July'
 
-    print(f'\n{title}\n')
+    logger.info('\n%s\n', title)
 
     for app_id in ranking:
         if counter > max_ranking_length:
@@ -119,15 +154,21 @@ def print_ranking(ranking, data, criterion, max_ranking_length=100):
 
         criterion_value = data[app_id][criterion]
 
-        print(f'{counter: >{width}}. {hyperlink} ({criterion}={criterion_value})')
+        logger.info('%*d. %s (%s=%d)', width, counter, hyperlink, criterion, criterion_value)
 
         counter += 1
 
-    return
 
-
-def print_every_ranking(include_free_games=True, max_ranking_length=100):
+def print_every_ranking(
+    include_free_games: bool = True,
+    max_ranking_length: int = 100,
+    export: bool = False,
+) -> None:
     data = batch_load_user_data(include_free_games)
+
+    if export:
+        export_to_json(data)
+        export_to_csv(data)
 
     criteria = [
         'playtime_forever',
@@ -138,17 +179,14 @@ def print_every_ranking(include_free_games=True, max_ranking_length=100):
 
     for criterion in criteria:
         ranking = compute_ranking(data, criterion)
-
         print_ranking(ranking, data, criterion, max_ranking_length)
 
-    return
 
-
-def main():
+def main() -> bool:
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
     include_free_games = True
     max_ranking_length = 1000
-    print_every_ranking(include_free_games, max_ranking_length)
-
+    print_every_ranking(include_free_games, max_ranking_length, export=True)
     return True
 
 

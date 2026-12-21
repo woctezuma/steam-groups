@@ -32,6 +32,25 @@ python steam_groups.py
 python aggregate_stats.py
 ```
 
+## Configuration
+
+-   The Steam API key is read from `data/api_key.txt`, or from the `API_KEY` environment variable if the file is missing. `data/api_key.txt` is git-ignored: never commit your private key.
+-   Rate limits can be adjusted in `data/config.json` (optional):
+
+```json
+{
+  "max_num_queries": 150,
+  "cooldown": 310
+}
+```
+
+`max_num_queries` is the number of API queries performed before a cooldown of `cooldown` seconds is applied. If the file is missing, the defaults shown above are used.
+
+## Output
+
+-   `steam_groups.py` caches each member's library in `data/library_with_f2p/` (or `data/library/` when free-to-play games are excluded). Empty responses are not cached, and members whose download keeps failing are skipped so the batch can continue.
+-   `aggregate_stats.py` prints rankings for several criteria (total playtime, number of owners, playtime during the last two weeks, number of recent players) and exports `data/aggregated_stats.json` and `data/aggregated_stats.csv`. Both are git-ignored.
+
 [build]: <https://github.com/woctezuma/steam-groups/actions>
 [build image]: <https://github.com/woctezuma/steam-groups/workflows/Python application/badge.svg?branch=master>
 

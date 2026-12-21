@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+data/api_key.txt
+data/library/
+data/library_with_f2p/
+data/aggregated_stats.json
+data/aggregated_stats.csv

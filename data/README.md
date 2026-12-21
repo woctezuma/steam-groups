@@ -20,7 +20,20 @@ Save this list to ```data/members_list.txt```.
 To access the libary of a Steam user, you will need your private Steam API key, which can be found at:
 ```https://steamcommunity.com/dev/apikey```
 
-Save this key to ```data/api_key.txt```.
+Save this key to ```data/api_key.txt``` (git-ignored, do not commit it) or set the `API_KEY` environment variable.
+
+## Rate limits
+
+Optional rate limits can be saved to ```data/config.json```:
+
+```json
+{
+  "max_num_queries": 150,
+  "cooldown": 310
+}
+```
+
+After `max_num_queries` API queries, the script sleeps for `cooldown` seconds before resuming. If the file is missing, these defaults are used.
 
 ## Steam library
 
